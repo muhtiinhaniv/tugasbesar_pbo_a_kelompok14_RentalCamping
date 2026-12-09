@@ -180,7 +180,7 @@ Semua request memakai header `Accept: application/json`.
  
 ## ERD
  
-![ERD](picture/ERD_Camping_Rental.png)
+![ERD](docs/diagram/ERD_Camping_Rental.png)
  
 ---
  
@@ -188,15 +188,15 @@ Semua request memakai header `Accept: application/json`.
  
 Domain dan harga:
  
-![Class Diagram Domain](picture/Class_A.png)
+![Class Diagram Domain](docs/diagram/Class_A.png)
  
 Controller, service, dan repository:
  
-![Class Diagram Aplikasi](picture/Class_B.png)
+![Class Diagram Aplikasi](docs/diagram/Class_B.png)
  
 Exception:
  
-![Class Diagram Exception](picture/Class_C.png)
+![Class Diagram Exception](docs/diagram/Class_C.png)
  
 Sumber PlantUML: `docs/diagram/class-diagram.puml`, `docs/diagram/sequence-create-rental.puml`, `docs/diagram/sequence-return-rental.puml`.
  
