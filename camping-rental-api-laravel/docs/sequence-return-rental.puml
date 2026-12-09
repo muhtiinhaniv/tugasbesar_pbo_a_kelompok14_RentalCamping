@@ -1,0 +1,37 @@
+@startuml sequence-return-rental
+title Sequence Diagram - Pengembalian Alat (PATCH /api/rentals/{id}/return)
+actor Client
+participant RentalController
+participant RentalService
+participant RentalRepositoryInterface as RentalRepo
+participant EquipmentRepositoryInterface as EqRepo
+participant Rental
+participant EquipmentCondition
+
+Client -> RentalController : PATCH /api/rentals/{id}/return (kondisi alat)
+RentalController -> RentalService : returnRental(id, conditions, returnedAt)
+RentalService -> RentalRepo : find(id)
+RentalRepo --> RentalService : Rental
+loop tiap RentalItem
+  RentalService -> EquipmentCondition : damageFee(dailyPrice, quantity)
+  EquipmentCondition --> RentalService : denda kerusakan
+  RentalService -> EquipmentCondition : isRestockable()
+  EquipmentCondition --> RentalService : bool
+end
+RentalService -> Rental : complete(returnedAt, damageFee)
+alt status bukan ACTIVE
+  Rental --> RentalService : InvalidStatusTransitionException
+  RentalService --> RentalController : exception
+  RentalController --> Client : 422 JSON error
+else status ACTIVE
+  Rental -> Rental : transitionTo(RETURNED), hitung denda telat
+  loop tiap alat yang layak masuk stok
+    RentalService -> EqRepo : find(equipmentId)
+    RentalService -> RentalService : equipment.release(quantity)
+    RentalService -> EqRepo : save(equipment)
+  end
+  RentalService -> RentalRepo : save(rental)
+  RentalService --> RentalController : Rental
+  RentalController --> Client : 200 JSON data (subtotal, denda, grand_total)
+end
+@enduml

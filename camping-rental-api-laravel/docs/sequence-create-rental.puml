@@ -1,0 +1,45 @@
+@startuml sequence-create-rental
+title Sequence Diagram - Membuat Penyewaan (POST /api/rentals)
+actor Client
+participant RentalController
+participant RentalService
+participant CustomerRepositoryInterface as CustRepo
+participant EquipmentRepositoryInterface as EqRepo
+participant PricingFactory
+participant Rental
+participant RentalRepositoryInterface as RentalRepo
+
+Client -> RentalController : POST /api/rentals (customer_id, tanggal, items)
+RentalController -> RentalController : validasi request
+RentalController -> RentalService : create(customerId, lines, start, end)
+RentalService -> CustRepo : find(customerId)
+CustRepo --> RentalService : Customer
+alt pelanggan tidak ada
+  RentalService --> RentalController : EntityNotFoundException
+  RentalController --> Client : 404 JSON error
+end
+alt total unit > batas
+  RentalService --> RentalController : RentalLimitExceededException
+  RentalController --> Client : 422 JSON error
+end
+RentalService -> PricingFactory : forDays(days)
+PricingFactory --> RentalService : PricingStrategy
+RentalService -> Rental : new Rental(...)
+loop tiap alat (tahap 1: cek stok)
+  RentalService -> EqRepo : find(equipmentId)
+  EqRepo --> RentalService : Equipment
+  alt stok kurang
+    RentalService --> RentalController : EquipmentNotAvailableException
+    RentalController --> Client : 409 JSON error
+  end
+end
+loop tiap alat (tahap 2: reservasi)
+  RentalService -> RentalService : equipment.reserve(quantity)
+  RentalService -> Rental : addItem(equipment, quantity)
+  RentalService -> EqRepo : save(equipment)
+end
+RentalService -> RentalRepo : save(rental)
+RentalRepo --> RentalService : Rental
+RentalService --> RentalController : Rental
+RentalController --> Client : 201 JSON data
+@enduml

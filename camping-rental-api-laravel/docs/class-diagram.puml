@@ -1,0 +1,186 @@
+@startuml class-diagram
+title Class Diagram - Sistem Penyewaan Alat Camping
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+
+package "Enums" {
+  enum RentalStatus {
+    PENDING
+    ACTIVE
+    RETURNED
+    CANCELLED
+    + allowedTransitions(): array
+    + canTransitionTo(target): bool
+    + isFinal(): bool
+    + label(): string
+  }
+  enum EquipmentCondition {
+    GOOD
+    MINOR_DAMAGE
+    MAJOR_DAMAGE
+    LOST
+    + feeMultiplier(): float
+    + damageFee(dailyPrice, quantity): float
+    + isRestockable(): bool
+  }
+}
+
+package "Exceptions" {
+  abstract class RentalDomainException {
+    + {abstract} httpStatus(): int
+    + {abstract} context(): array
+  }
+  class EquipmentNotAvailableException {
+    + equipmentId: int
+    + equipmentName: string
+    + requested: int
+    + available: int
+  }
+  class InvalidStatusTransitionException {
+    + from: RentalStatus
+    + to: RentalStatus
+  }
+  class RentalLimitExceededException {
+    + limit: int
+    + requested: int
+  }
+  class InvalidRentalPeriodException {
+    + startDate: DateTimeImmutable
+    + endDate: DateTimeImmutable
+  }
+  class EntityNotFoundException {
+    + entity: string
+    + id: int
+  }
+  RentalDomainException <|-- EquipmentNotAvailableException
+  RentalDomainException <|-- InvalidStatusTransitionException
+  RentalDomainException <|-- RentalLimitExceededException
+  RentalDomainException <|-- InvalidRentalPeriodException
+  RentalDomainException <|-- EntityNotFoundException
+}
+
+package "Domain" {
+  abstract class Equipment {
+    - id: int
+    - name: string
+    - dailyPrice: float
+    - stock: int
+    + {abstract} category(): string
+    + {abstract} specs(): array
+    + isAvailableFor(quantity): bool
+    + reserve(quantity): void
+    + release(quantity): void
+  }
+  class Tent {
+    - capacity: int
+  }
+  class SleepingBag {
+    - comfortTemp: int
+  }
+  class CookingSet {
+    - fuelType: string
+  }
+  class EquipmentFactory {
+    + {static} make(category, ...): Equipment
+  }
+  class Customer {
+    - id: int
+    - name: string
+    - phone: string
+    - email: string
+  }
+  class Rental {
+    - customerId: int
+    - startDate: DateTimeImmutable
+    - endDate: DateTimeImmutable
+    - damageFee: float
+    - lateFee: float
+    + addItem(equipment, quantity): RentalItem
+    + subtotal(): float
+    + grandTotal(): float
+    + transitionTo(status): void
+    + complete(returnedAt, damageFee): void
+  }
+  class RentalItem {
+    - equipmentId: int
+    - equipmentName: string
+    - quantity: int
+    - dailyPrice: float
+    + dailyRate(): float
+  }
+  Equipment <|-- Tent
+  Equipment <|-- SleepingBag
+  Equipment <|-- CookingSet
+  EquipmentFactory ..> Equipment : creates
+  Rental *-- "1..*" RentalItem : composition
+  Rental --> RentalStatus
+  Rental --> PricingStrategy
+}
+
+package "Pricing" {
+  interface PricingStrategy {
+    + name(): string
+    + calculate(dailyRate, days): float
+  }
+  class StandardPricing
+  class WeeklyDiscountPricing
+  class PricingFactory {
+    + {static} forDays(days): PricingStrategy
+    + {static} fromName(name): PricingStrategy
+  }
+  PricingStrategy <|.. StandardPricing
+  PricingStrategy <|.. WeeklyDiscountPricing
+  PricingFactory ..> PricingStrategy : creates
+}
+
+package "Repositories" {
+  interface EquipmentRepositoryInterface
+  interface CustomerRepositoryInterface
+  interface RentalRepositoryInterface
+  class DatabaseEquipmentRepository
+  class DatabaseCustomerRepository
+  class DatabaseRentalRepository
+  class InMemoryEquipmentRepository
+  class InMemoryCustomerRepository
+  class InMemoryRentalRepository
+  EquipmentRepositoryInterface <|.. DatabaseEquipmentRepository
+  EquipmentRepositoryInterface <|.. InMemoryEquipmentRepository
+  CustomerRepositoryInterface <|.. DatabaseCustomerRepository
+  CustomerRepositoryInterface <|.. InMemoryCustomerRepository
+  RentalRepositoryInterface <|.. DatabaseRentalRepository
+  RentalRepositoryInterface <|.. InMemoryRentalRepository
+}
+
+package "Services" {
+  class RentalService {
+    + {static} MAX_UNITS_PER_RENTAL: int
+    + create(customerId, lines, start, end): Rental
+    + pickUp(rentalId): Rental
+    + returnRental(rentalId, conditions, returnedAt): Rental
+    + cancel(rentalId): Rental
+  }
+}
+
+package "Http" {
+  abstract class ApiController {
+    # respond(action, status): JsonResponse
+  }
+  class EquipmentController
+  class CustomerController
+  class RentalController
+  ApiController <|-- EquipmentController
+  ApiController <|-- CustomerController
+  ApiController <|-- RentalController
+}
+
+RentalService o--> EquipmentRepositoryInterface : constructor DI
+RentalService o--> CustomerRepositoryInterface : constructor DI
+RentalService o--> RentalRepositoryInterface : constructor DI
+RentalService ..> EquipmentCondition
+RentalService ..> RentalDomainException : throws
+RentalController --> RentalService
+CustomerController --> RentalService
+CustomerController --> CustomerRepositoryInterface
+EquipmentController --> EquipmentRepositoryInterface
+RentalItem ..> Equipment : snapshot dari
+@enduml
